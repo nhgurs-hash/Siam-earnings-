@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIAM Earn App</title>
+<style>
+/* Global */
+body{
+  font-family: Arial, sans-serif;
+  margin:0;
+  padding:0;
+  background:#FFD700; /* Golden background */
+}
+.container{
+  max-width:420px;
+  margin:20px auto;
+  padding:20px;
+  background:#fff8dc; /* Light golden card */
+  border-radius:15px;
+  box-shadow:0 5px 15px rgba(0,0,0,0.2);
+}
+h2{
+  text-align:center;
+  color:#b8860b;
+}
+input,button,select{
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  border-radius:8px;
+  border:1px solid #aaa;
+  font-size:16px;
+}
+button{
+  background:#b8860b;
+  color:#fff;
+  font-weight:bold;
+  border:none;
+  cursor:pointer;
+}
+button:hover{
+  opacity:0.9;
+}
+.hide{display:none;}
+.card{
+  background:#fff0b3;
+  padding:15px;
+  margin-top:15px;
+  border-radius:12px;
+  border:1px solid #daa520;
+}
+.balance{
+  font-size:20px;
+  font-weight:bold;
+  text-align:center;
+  margin-top:15px;
+  color:#b8860b;
+}
+.nav{
+  display:flex;
+  justify-content:space-around;
+  margin-top:20px;
+}
+.nav button{
+  width:30%;
+  background:#8b6914;
+  color:#fff;
+}
+a{
+  color:#b8860b;
+  text-decoration:none;
+}
+a:hover{
+  text-decoration:underline;
+}
+iframe{
+  border-radius:10px;
+  margin-top:10px;
+}
+</style>
+</head>
+<body>
+
+<!-- Login Page -->
+<div class="container" id="loginPage">
+<h2>SIAM Earn App Login</h2>
+<input id="logEmail" placeholder="Email">
+<input id="logPass" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<p style="text-align:center;margin-top:10px">No account? <a href="#" onclick="showReg()">Register Now</a></p>
+<p style="text-align:center;margin-top:10px"><a href="#" onclick="showAdminLogin()">Admin Login</a></p>
+</div>
+
+<!-- Register Page -->
+<div class="container hide" id="regPage">
+<h2>Create Account</h2>
+<input id="regName" placeholder="Full Name">
+<input id="regEmail" placeholder="Email">
+<input id="regPass" type="password" placeholder="Password">
+<input id="ref" placeholder="Referral Code (Optional)">
+<button onclick="register()">Register</button>
+<p style="text-align:center;margin-top:10px"><a href="#" onclick="showLogin()">Back to Login</a></p>
+</div>
+
+<!-- Activate Account -->
+<div class="container hide" id="activatePage">
+<h2>Activate Account</h2>
+<p>Send <strong>20 Taka</strong> to Bkash: <strong>01950724629</strong></p>
+<input id="trxId" placeholder="Transaction ID">
+<button onclick="submitDeposit()">Submit Deposit</button>
+</div>
+
+<!-- User Dashboard -->
+<div class="container hide" id="dashboard">
+<h2>Welcome to SIAM Earn App</h2>
+<div class="balance">Balance: <span id="bal">0</span> Taka</div>
+
+<div class="card">
+<h3>Watch Ads & Earn</h3>
+<p>Daily limit: 10 Ads | Each Ad: 15 Taka</p>
+<button onclick="watchAd()">Watch Ad</button>
+<div id="adPlayer" class="hide">
+<iframe width="100%" height="200" src="https://www.youtube.com/embed/KfFUYtBuvvU?autoplay=1" frameborder="0" allowfullscreen></iframe>
+</div>
+</div>
+
+<div class="card">
+<h3>Referral Income</h3>
+<p>Your Referral Code:</p>
+<input id="myRef" readonly>
+<p>You earn: 120 Taka per referral</p>
+</div>
+
+<div class="card">
+<h3>Withdraw</h3>
+<select id="method">
+<option value="bkash">Bkash</option>
+<option value="nogod">Nagad</option>
+</select>
+<input id="number" placeholder="Account Number">
+<input id="amount" placeholder="Amount">
+<button onclick="withdraw()">Submit Withdraw</button>
+</div>
+
+<div class="nav">
+<button onclick="logout()">Logout</button>
+</div>
+</div>
+
+<!-- Admin Login -->
+<div class="container hide" id="adminLogin">
+<h2>Admin Login</h2>
+<input id="adminPass" type="password" placeholder="Password">
+<button onclick="adminLogin()">Login</button>
+</div>
+
+<!-- Admin Panel -->
+<div class="container hide" id="adminPanel">
+<h2>Admin Panel</h2>
+<h3>Pending Deposits</h3>
+<div id="pendingDeposits"></div>
+<h3>Withdraw Requests</h3>
+<div id="withdrawRequests"></div>
+<button onclick="logoutAdmin()">Logout</button>
+</div>
+
+<script>
+let users=JSON.parse(localStorage.getItem("siamUsers")||"{}");
+let deposits=JSON.parse(localStorage.getItem("siamDeposits")||"[]");
+let withdraws=JSON.parse(localStorage.getItem("siamWithdraws")||"[]");
+let adCount=JSON.parse(localStorage.getItem("siamAdCount")||"{}");
+let current=null;
+
+// Page toggles
+function showReg(){document.getElementById("loginPage").classList.add("hide");document.getElementById("regPage").classList.remove("hide");}
+function showLogin(){document.getElementById("regPage").classList.add("hide");document.getElementById("loginPage").classList.remove("hide");}
+function showActivate(){document.getElementById("loginPage").classList.add("hide");document.getElementById("activatePage").classList.remove("hide");}
+function showAdminLogin(){document.getElementById("loginPage").classList.add("hide");document.getElementById("adminLogin").classList.remove("hide");}
+
+// Register
+function register(){
+let name=regName.value,email=regEmail.value,pass=regPass.value;
+if(users[email]) return alert("Email already exists!");
+users[email]={name,email,pass,balance:0,active:false,ref:Math.random().toString(36).substring(2,8)};
+localStorage.setItem("siamUsers",JSON.stringify(users));
+alert("Registration Success! Now activate account.");showActivate();
+}
+
+// Login
+function login(){
+let email=logEmail.value,pass=logPass.value;
+if(!users[email]||users[email].pass!==pass) return alert("Invalid Login!");
+current=email;
+if(!users[email].active){showActivate();return;}
+document.getElementById("loginPage").classList.add("hide");document.getElementById("dashboard").classList.remove("hide");
+loadData();
+}
+
+// Load user data
+function loadData(){
+let u=users[current];
+document.getElementById("bal").innerText=u.balance;
+document.getElementById("myRef").value=u.ref;
+}
+
+// Submit deposit
+function submitDeposit(){
+let trx=trxId.value;
+if(!trx) return alert("Enter transaction ID!");
+deposits.push({email:current,trx:trx});
+localStorage.setItem("siamDeposits",JSON.stringify(deposits));
+alert("Deposit submitted! Admin will approve.");showLogin();
+}
+
+// Watch Ad
+function watchAd(){
+if(!adCount[current]) adCount[current]=0;
+if(adCount[current]>=10) return alert("Daily 10 Ads limit reached!");
+adCount[current]++;
+localStorage.setItem("siamAdCount",JSON.stringify(adCount));
+users[current].balance+=15;
+localStorage.setItem("siamUsers",JSON.stringify(users));
+loadData();
+document.getElementById("adPlayer").classList.remove("hide");
+setTimeout(()=>{document.getElementById("adPlayer").classList.add("hide");},15000);
+alert("You earned 15 Taka!");
+}
+
+// Withdraw
+function withdraw(){
+let amt=parseInt(document.getElementById("amount").value);
+let num=document.getElementById("number").value;
+let method=document.getElementById("method").value;
+if(!amt||amt>users[current].balance) return alert("Invalid amount!");
+withdraws.push({email:current,amount:amt,method,num:num});
+localStorage.setItem("siamWithdraws",JSON.stringify(withdraws));
+alert("Withdraw request submitted!");
+loadData();
+}
+
+// Logout
+function logout(){location.reload();}
+
+// Admin Login
+function adminLogin(){
+let pass=document.getElementById("adminPass").value;
+if(pass!=="siam2848") return alert("Wrong Password!");
+document.getElementById("adminLogin").classList.add("hide");
+document.getElementById("adminPanel").classList.remove("hide");
+loadAdminData();
+}
+
+// Admin logout
+function logoutAdmin(){location.reload();}
+
+// Load admin panel data
+function loadAdminData(){
+let pendingDiv=document.getElementById("pendingDeposits");pendingDiv.innerHTML="";
+deposits.forEach((d,i)=>{
+let div=document.createElement("div");div.className="card";
+div.innerHTML=`<p>User: ${d.email} | TrxID: ${d.trx} 
+<button onclick="approveDeposit(${i})">Approve</button>
+<button onclick="rejectDeposit(${i})">Reject</button></p>`;pendingDiv.appendChild(div);
+});
+
+let withdrawDiv=document.getElementById("withdrawRequests");withdrawDiv.innerHTML="";
+withdraws.forEach((w,i)=>{
+let div=document.createElement("div");div.className="card";
+div.innerHTML=`<p>User: ${w.email} | ${w.amount} Taka via ${w.method} | ${w.num} 
+<button onclick="approveWithdraw(${i})">Approve</button>
+<button onclick="rejectWithdraw(${i})">Reject</button></p>`;withdrawDiv.appendChild(div);
+});
+}
+
+// Deposit approve/reject
+function approveDeposit(index){let email=deposits[index].email;users[email].active=true;localStorage.setItem("siamUsers",JSON.stringify(users));deposits.splice(index,1);localStorage.setItem("siamDeposits",JSON.stringify(deposits));loadAdminData();alert(email+" account activated!");}
+function rejectDeposit(index){let email=deposits[index].email;deposits.splice(index,1);localStorage.setItem("siamDeposits",JSON.stringify(deposits));loadAdminData();alert(email+" deposit rejected!");}
+
+// Withdraw approve/reject
+function approveWithdraw(index){withdraws.splice(index,1);localStorage.setItem("siamWithdraws",JSON.stringify(withdraws));loadAdminData();alert("Withdraw approved!");}
+function rejectWithdraw(index){withdraws.splice(index,1);localStorage.setItem("siamWithdraws",JSON.stringify(withdraws));loadAdminData();alert("Withdraw rejected!");}
+</script>
+</body>
+</html>
